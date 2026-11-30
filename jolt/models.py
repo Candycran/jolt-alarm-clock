@@ -27,8 +27,12 @@ class Alarm:
     at: time
     label: str = 'Alarm'
     sound: str = 'Classic Bell'
+    repeat_days: tuple[int, ...] = ()
 
     def __post_init__(self):
+        if any(type(day) is not int or not 0 <= day <= 6 for day in self.repeat_days):
+            raise ValueError('Repeat days must be Monday through Sunday.')
+        object.__setattr__(self, 'repeat_days', tuple(sorted(set(self.repeat_days))))
         if self.sound not in SOUNDS:
             raise ValueError('Choose a supported alarm sound.')
         if len(self.label) > 60:
