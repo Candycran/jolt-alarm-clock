@@ -1,0 +1,1 @@
+Interface PNGs: Google Material Symbols Outlined, Apache 2.0. SVG source folder contains custom fallback artwork, not official Google vectors.
