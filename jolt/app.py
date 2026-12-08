@@ -71,7 +71,7 @@ class Jolt(ctk.CTk):
         body.pack(fill='both', expand=True, padx=24, pady=20)
         header = ctk.CTkFrame(body, fg_color='transparent')
         header.pack(fill='x')
-        label(header, image=image('images/jolt_mascot.png', (36, 36))).pack(side='left', padx=(0, 10))
+        label(header, image=image('images/jolt_header.png', (40, 40))).pack(side='left', padx=(0, 10))
         label(header, 'JOLT', 24, WHITE, True).pack(side='left')
         self.add = button(header, 'Add Alarm', self.open_editor, primary=True,
                           width=120, height=34, image=icon('add', 'dark', 16))
