@@ -1,6 +1,7 @@
 """Build and archive Jolt's Windows x64 distribution from the active environment."""
 
 import argparse
+import filecmp
 import hashlib
 import platform
 import shutil
@@ -22,7 +23,7 @@ COLORS = ('white', 'muted', 'dark', 'yellow', 'orange', 'danger')
 
 def required_assets() -> list[str]:
     paths = [
-        'images/jolt_mascot.png', 'images/jolt_header.png', 'images/jolt_ringing.gif', 'icons/jolt.ico',
+        'images/jolt_mascot.png', 'images/jolt_header.png', 'images/jolt_ringing.gif', 'icons/jolt.ico', 'icons/jolt_app.png',
         'icons/MATERIAL_SYMBOLS_LICENSE.txt',
         'fonts/chakra_petch/OFL.txt', 'fonts/jetbrains_mono/OFL.txt',
         'sounds/classic_bell.wav', 'sounds/digital_chime.wav',
@@ -75,14 +76,21 @@ def copy_notices() -> None:
     for filename in ('README.md', 'CHANGELOG.md', 'ASSETS.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE'):
         if (ROOT / filename).is_file():
             shutil.copy2(ROOT / filename, DIST / filename)
+    for relative in ('docs/RELEASING.md', 'docs/screenshots/home.png',
+                     'docs/screenshots/create.png', 'docs/screenshots/alarm-ringing.png'):
+        source = ROOT / relative
+        if source.is_file():
+            destination = DIST / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
 
 
 def build() -> None:
     verify_assets(ROOT / 'assets')
     run('-m', 'pip', 'check')
     run('-m', 'pytest', '-q')
-    run('-m', 'ruff', 'check', 'main.py', 'jolt', 'tests')
-    run('-m', 'compileall', '-q', 'main.py', 'jolt', 'tests')
+    run('-m', 'ruff', 'check', 'main.py', 'jolt', 'tests', 'build_release.py')
+    run('-m', 'compileall', '-q', 'main.py', 'jolt', 'tests', 'build_release.py', 'fetch_assets.py')
     (ROOT / 'build').mkdir(exist_ok=True)
     run('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--windowed',
         '--noupx', '--name', 'Jolt', '--icon', str(ROOT / 'assets/icons/jolt.ico'),
@@ -103,6 +111,22 @@ def verify_bundle() -> None:
 
 def archive() -> None:
     verify_bundle()
+    expected = [ROOT / 'assets' / name for name in required_assets()]
+    expected.extend(ROOT / name for name in (
+        'README.md', 'CHANGELOG.md', 'ASSETS.md', 'THIRD_PARTY_NOTICES.md',
+        'docs/RELEASING.md', 'docs/screenshots/home.png',
+        'docs/screenshots/create.png', 'docs/screenshots/alarm-ringing.png',
+    ))
+    if (ROOT / 'LICENSE').is_file():
+        expected.append(ROOT / 'LICENSE')
+    stale = []
+    for source in expected:
+        relative = source.relative_to(ROOT)
+        target = DIST / '_internal' / relative if relative.parts[0] == 'assets' else DIST / relative
+        if not source.is_file() or not target.is_file() or not filecmp.cmp(source, target, shallow=False):
+            stale.append(relative.as_posix())
+    if stale:
+        raise SystemExit('Build is missing or has outdated files. Rebuild and retest:\n' + '\n'.join(stale))
     if not (DIST / 'BUILD-INFO.txt').is_file():
         raise SystemExit('Incomplete build. Run the build command again.')
     path = Path(shutil.make_archive(str(ROOT / 'dist' / ARCHIVE), 'zip', DIST.parent, DIST.name))

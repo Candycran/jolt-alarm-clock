@@ -31,7 +31,7 @@ Jolt is a lightweight, offline desktop alarm clock for Windows, developed in Pyt
 
 ## Run the Windows application
 
-When a Windows x64 release is published, obtain its ZIP from the repository's [Releases](https://github.com/Candycran/jolt-alarm-clock/releases) page. Extract the entire archive and open `Jolt/Jolt.exe`. Keep the `_internal` folder beside the executable. Python and VS Code are not required to run the packaged application.
+Download the Windows x64 ZIP from the repository's [Releases](https://github.com/Candycran/jolt-alarm-clock/releases) page. Extract the entire archive and open `Jolt/Jolt.exe`. Keep the `_internal` folder beside the executable. Python and VS Code are not required to run the packaged application.
 
 Jolt is designed for Windows 10 and Windows 11 x64. The application must remain running and the computer must remain awake for alarms to ring on schedule. It does not run in the background after closing, wake a sleeping computer or provide guaranteed critical alerts. Use only one instance at a time. A portable build is not a signed installer.
 
@@ -76,8 +76,8 @@ Future alarms and snoozes are restored at launch. One-time alarms missed while t
 
 ```powershell
 python -m pytest -q
-python -m compileall -q main.py jolt tests
-python -m ruff check main.py jolt tests
+python -m compileall -q main.py jolt tests build_release.py fetch_assets.py
+python -m ruff check main.py jolt tests build_release.py
 python -m pip check
 ```
 
@@ -97,8 +97,8 @@ The build uses PyInstaller in one-directory mode and produces `dist/Jolt/Jolt.ex
 python build_release.py --archive
 ```
 
-See [DAY3.md](DAY3.md) for release verification and [CHANGELOG.md](CHANGELOG.md) for release changes.
+See [the release guide](docs/RELEASING.md) for release verification and [CHANGELOG.md](CHANGELOG.md) for release changes.
 
 ## Attribution
 
-Jolt uses Python, CustomTkinter, Pillow, Pygame, Chakra Petch, JetBrains Mono and Material Symbols. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for upstream sources and redistribution requirements. The original mascot is a supplied asset; its use is subject to its applicable rights. Third-party assets retain their own licences.
+Jolt uses Python, CustomTkinter, Pillow, Pygame, Chakra Petch, JetBrains Mono and Material Symbols. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for upstream sources and redistribution requirements. The mascot and its animation are project assets; their redistribution is subject to applicable rights. Third-party assets retain their own licences.

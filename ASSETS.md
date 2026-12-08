@@ -1,37 +1,51 @@
-# Jolt asset pack
+# Jolt assets
 
-Missing runtime assets only. The Stitch HTML files, design system and original opaque mascot are deliberately excluded.
+The `assets/` directory contains the resources required by the Windows application. All runtime assets are loaded from local files. The application does not use external fonts, images or audio services while running.
 
-## Setup (Windows / VS Code)
+## Inventory
 
-Extract the ZIP, open the `Jolt-assets` folder in VS Code and run in its terminal:
+| Resource | Location | Specification |
+| --- | --- | --- |
+| Full mascot | `assets/images/jolt_mascot.png` | Transparent 1024 × 1024 PNG |
+| Header mascot | `assets/images/jolt_header.png` | Transparent 256 × 256 PNG, optimised for small display sizes |
+| Ringing animation | `assets/images/jolt_ringing.gif` | 320 × 320, 75 frames, looping |
+| Windows icon | `assets/icons/jolt.ico` | 16, 20, 24, 32, 40, 48, 64, 128 and 256 px |
+| Application icon | `assets/icons/jolt_app.png` | 256 × 256 PNG |
+| Interface icons | `assets/icons/interface/` | 11 symbols in six colour variants |
+| Fallback icon artwork | `assets/icons/source/` | Original outline SVGs |
+| Fonts | `assets/fonts/` | Chakra Petch and JetBrains Mono; four weights each |
+| Alarm sounds | `assets/sounds/` | Four original six-second mono PCM WAV loops, 44.1 kHz, 16-bit |
+
+The header and Windows icons are simplified variants of the full mascot, designed to preserve legibility at small sizes. The animated mascot is based on the supplied Canva clip, with both clock-hand eyes moving. The loop may have a slight discontinuity at its boundary.
+
+## Built-in sounds
+
+- `classic_bell.wav`: bell-like alarm.
+- `digital_chime.wav`: ascending electronic tones.
+- `sharp_pulse.wav`: intermittent alert pulses.
+- `soft_marimba.wav`: gentle pitched percussion.
+
+These tones were synthesised for Jolt, without external recordings or music samples.
+
+## Restoring fonts and interface icons
+
+The checked-in runtime assets are sufficient for normal use. If upstream font or interface icon files need to be restored, activate the project environment and run:
 
 ```powershell
-python -m pip install Pillow
 python fetch_assets.py
+python build_release.py --check
 ```
 
-Internet access is needed for this one-time step. The script downloads eight static TTFs (Regular, Medium, SemiBold and Bold for each family), their original SIL OFL licences, and Google's Material Symbols Outlined font temporarily to render the 11 required icons into the six colour variants. The Material Symbols font is not kept. The Apache 2.0 licence is saved alongside the icons. No system font installation is performed. The application will load the bundled fonts in a later implementation step. If only fonts are wanted, use `python fetch_assets.py --fonts-only`. After setup, move the `assets` directory into the Jolt repository root. Keep the licence files.
+Use `python fetch_assets.py --fonts-only` to restore fonts without replacing the interface PNGs. This maintenance operation requires internet access and Pillow; it does not install fonts system-wide or regenerate the mascot, application icons or sounds. Some upstream URLs follow moving branches, so review any resulting changes before committing them.
 
-Network downloads were not executable in the preparation environment; the downloader was syntax-checked but its online operation must be verified locally. Until it runs, the interface PNGs are original outline approximations, not exact Material Symbols. The included SVGs remain fallback source artwork even after the PNGs are replaced.
+## Attribution
 
-## Assets ready in this archive
+- [Chakra Petch](https://github.com/google/fonts/tree/main/ofl/chakrapetch): SIL Open Font License 1.1; licence in `assets/fonts/chakra_petch/OFL.txt`.
+- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono/tree/v2.304): SIL Open Font License 1.1; licence in `assets/fonts/jetbrains_mono/OFL.txt`.
+- [Material Symbols](https://github.com/google/material-design-icons): Apache 2.0; licence in `assets/icons/MATERIAL_SYMBOLS_LICENSE.txt`. The SVG fallback artwork is separate from the Google symbols.
+- Mascot, header and application artwork: project-specific assets derived from the supplied Jolt mascot.
+- Ringing animation: derived from the supplied Canva-generated video.
 
-- `assets/images/jolt_mascot.png`: 606 × 606 transparent PNG, derived from the supplied original, preserving clock-hand eyes and gloss; background and cast shadow removed, outer padding cropped.
-- `assets/icons/jolt.ico`: Windows icon with 16, 24, 32, 48, 64, 128 and 256 pixel frames.
-- `assets/icons/jolt_app.png`: 256 × 256 icon for other uses.
-- `assets/icons/interface/{white,muted,dark,yellow,orange,danger}/`: eleven transparent 96 × 96 PNGs per colour. Display at approximately 20–24 logical pixels. Names match the exported Stitch prototypes, including edit/delete icons in dynamically generated HTML.
-- `assets/icons/source/`: eleven original white outline SVG fallback designs.
-- `assets/sounds/`: four original synthesized six-second, mono, 44.1 kHz, 16-bit PCM WAV alarm loops. No external music or samples were used. Loop with the audio player; preview briefly and at a comfortable volume.
+Confirm the applicable redistribution rights for the mascot and animation before public distribution. See [third-party notices](THIRD_PARTY_NOTICES.md) for software attribution and distribution requirements.
 
-Sound mapping: `classic_bell.wav` (traditional bell-like tone), `digital_chime.wav` (ascending digital pattern), `sharp_pulse.wav` (firm intermittent pulses), `soft_marimba.wav` (gentle pitched percussion approximation). These are synthesized approximations rather than recordings of instruments.
-
-## Attribution and sources
-
-The mascot was supplied by the user; confirm your rights to redistribute it before publishing publicly. The fallback icons and alarm tones were created for Jolt; no third-party artwork or samples were used in them.
-
-- Chakra Petch: https://github.com/google/fonts/tree/main/ofl/chakrapetch (SIL OFL 1.1)
-- JetBrains Mono: https://github.com/JetBrains/JetBrainsMono/tree/v2.304 (SIL OFL 1.1)
-- Material Symbols: https://github.com/google/material-design-icons (Apache 2.0)
-
-No CDN or external network access is required to use the finished application after assets have been retrieved and bundled.
+Imported user audio is stored outside the repository and is not distributed with Jolt.
