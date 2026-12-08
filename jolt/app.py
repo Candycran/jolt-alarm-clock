@@ -7,7 +7,8 @@ import customtkinter as ctk
 
 from .audio import Audio, AudioError
 from .dialogs import AlarmDialog, RingingDialog
-from .scheduler import AlarmBook, State
+from .scheduler import State
+from .storage import AlarmStorage, StorageError, data_directory
 from .theme import (
     ASSETS,
     BG,
@@ -38,7 +39,8 @@ class Jolt(ctk.CTk):
             self.iconbitmap(str(ASSETS / 'icons/jolt.ico'))
         except TclError:
             logger.warning('Window icon unavailable')
-        self.book = AlarmBook()
+        self.storage = AlarmStorage(data_directory() / 'alarms.json')
+        self.book, warning = self.storage.load(datetime.now())
         self.audio = Audio()
         self.editor = None
         self.edit_id = None
@@ -48,6 +50,21 @@ class Jolt(ctk.CTk):
         self.build_home()
         self.refresh_alarm()
         self.tick()
+        if warning:
+            logger.warning('%s', warning)
+            messagebox.showwarning('Jolt storage', warning, parent=self)
+        self.persist()
+
+    def persist(self):
+        try:
+            self.storage.save(self.book)
+        except StorageError as exc:
+            logger.warning('%s', exc)
+            self.storage_status.configure(text='Changes could not be saved. Keep Jolt open.')
+            return False
+        else:
+            self.storage_status.configure(text='Keep Jolt open and your PC awake for alarms to ring.')
+            return True
 
     def build_home(self):
         body = ctk.CTkFrame(self, fg_color=BG)
@@ -93,8 +110,9 @@ class Jolt(ctk.CTk):
         label(title, 'SCHEDULED ALARMS', 12, MUTED, True, height=18).pack(side='left')
         self.total = label(title, '0 total', 12, MUTED, mono=True, height=18)
         self.total.pack(side='right')
-        label(body, 'Keep Jolt open and your PC awake for alarms to ring.',
-              11, MUTED, height=18).pack(side='bottom', pady=(8, 0))
+        self.storage_status = label(body, 'Keep Jolt open and your PC awake for alarms to ring.',
+                                    11, MUTED, height=18)
+        self.storage_status.pack(side='bottom', pady=(8, 0))
         self.alarm_area = ctk.CTkScrollableFrame(
             body, fg_color=BG, corner_radius=0,
             scrollbar_button_color=BORDER, scrollbar_button_hover_color=MUTED,
@@ -174,11 +192,13 @@ class Jolt(ctk.CTk):
         else:
             self.book.edit(self.edit_id, alarm, now)
         self.edit_id = None
+        self.persist()
         self.refresh_alarm()
 
     def toggle_alarm(self, key):
         if self.ringing is None:
             self.book.toggle(key, datetime.now())
+            self.persist()
             self.refresh_alarm()
 
     def delete_alarm(self, key):
@@ -186,6 +206,7 @@ class Jolt(ctk.CTk):
             return
         if messagebox.askyesno('Delete alarm', 'Delete this alarm?', parent=self) and self.ringing is None:
             self.book.remove(key)
+            self.persist()
             self.refresh_alarm()
 
     def tick(self):
@@ -222,10 +243,15 @@ class Jolt(ctk.CTk):
         error = ''
         try:
             self.audio.play(scheduler.alarm.sound, loop=True)
-        except AudioError as exc:
+        except AudioError:
             logger.exception('Alarm audio failed')
-            error = f'Audio unavailable: {exc}'
-            self.bell()
+            error = 'Selected sound unavailable; using Classic Bell.'
+            try:
+                self.audio.play('Classic Bell', loop=True)
+            except AudioError:
+                logger.exception('Fallback audio failed')
+                error = 'Audio unavailable. Check your sound device.'
+                self.bell()
         self.ringing = RingingDialog(self, scheduler.alarm, scheduler.due, error)
         self.refresh_alarm()
 
@@ -235,19 +261,17 @@ class Jolt(ctk.CTk):
             self.ringing.destroy()
             self.ringing = None
         self.book.finish(datetime.now(), snooze=snooze)
+        self.persist()
         self.refresh_alarm()
 
     def close(self):
         if (
-            any(
-                entry.state is not State.DISABLED
-                for entry in self.book.entries.values()
-            )
-            and not messagebox.askyesno(
-                'Exit Jolt',
-                'Closing Jolt will stop active alarms. Exit?',
-                parent=self,
-            )
+            any(entry.state is not State.DISABLED for entry in self.book.entries.values())
+            and not messagebox.askyesno('Exit Jolt', 'Alarms are saved but will not ring while Jolt is closed. Exit?', parent=self)
+        ):
+            return
+        if not self.persist() and not messagebox.askyesno(
+            'Unsaved alarms', 'Changes could not be saved. Exit anyway?', parent=self,
         ):
             return
         if self.tick_job is not None:

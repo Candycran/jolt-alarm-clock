@@ -1,12 +1,14 @@
 """Alarm editor and ringing windows."""
 import logging
 from datetime import datetime, timedelta
-from tkinter import StringVar, TclError
+from pathlib import Path
+from tkinter import StringVar, TclError, filedialog
 
 import customtkinter as ctk
 from PIL import Image, ImageSequence
 
 from .audio import AudioError
+from .custom_audio import custom_directory, display_sound, import_audio
 from .models import SOUNDS, Alarm, parse_time
 from .theme import (
     ASSETS,
@@ -147,11 +149,16 @@ class AlarmDialog(ctk.CTkToplevel):
         label(body, 'ALARM SOUND', 11, MUTED, height=18).pack(anchor='w', pady=(12, 4))
         sounds = ctk.CTkFrame(body, fg_color='transparent')
         sounds.pack(fill='x', pady=(0, 4))
-        self.sound = ctk.CTkComboBox(sounds, values=list(SOUNDS), state='readonly',
+        self.selected_sound = alarm.sound if alarm else 'Classic Bell'
+        self.sound_options = {name: name for name in SOUNDS}
+        if self.selected_sound not in SOUNDS:
+            self.sound_options[display_sound(self.selected_sound)] = self.selected_sound
+        self.sound = ctk.CTkComboBox(sounds, values=[*self.sound_options, 'Browse audio...'],
+                                    command=self.choose_sound, state='readonly',
                                     width=120, height=32, fg_color=BG, border_color=BORDER,
                                     border_width=1, button_color=BG, button_hover_color=BORDER,
                                     dropdown_fg_color=SURFACE, font=font(13))
-        self.sound.set(alarm.sound if alarm else 'Classic Bell')
+        self.sound.set(display_sound(self.selected_sound))
         self.sound.pack(side='left', fill='x', expand=True, padx=(0, 8))
         preview = button(sounds, 'Preview', self.preview, width=88, height=32,
                          image=icon('volume_up', 'yellow', 16))
@@ -195,9 +202,34 @@ class AlarmDialog(ctk.CTkToplevel):
             current = low
         self.parts[index].set(f'{(current - low + amount) % (high - low + 1) + low:02d}')
 
+    def choose_sound(self, selection):
+        if selection != 'Browse audio...':
+            self.selected_sound = self.sound_options[selection]
+            return
+        path = filedialog.askopenfilename(
+            parent=self, title='Choose an alarm sound',
+            filetypes=[('Audio files', '*.wav *.mp3 *.ogg')],
+        )
+        if not self.winfo_exists():
+            return
+        if path:
+            self.app.audio.stop()
+            try:
+                sound = import_audio(Path(path), custom_directory())
+                self.app.audio.play(sound)
+            except (OSError, ValueError, AudioError) as exc:
+                self.error.configure(text=f'Cannot use sound: {exc}')
+            else:
+                self.app.audio.stop()
+                self.selected_sound = sound
+                self.sound_options[display_sound(sound)] = sound
+                self.sound.configure(values=[*self.sound_options, 'Browse audio...'])
+                self.error.configure(text='')
+        self.sound.set(display_sound(self.selected_sound))
+
     def preview(self):
         try:
-            self.app.audio.play(self.sound.get())
+            self.app.audio.play(self.selected_sound)
             self.error.configure(text='')
         except AudioError as exc:
             self.error.configure(text=f'Audio unavailable: {exc}')
@@ -205,7 +237,7 @@ class AlarmDialog(ctk.CTkToplevel):
     def save(self):
         try:
             at = parse_time(*(part.get() for part in self.parts), self.period.get())
-            alarm = Alarm(at, self.name.get().strip() or 'Alarm', self.sound.get(),
+            alarm = Alarm(at, self.name.get().strip() or 'Alarm', self.selected_sound,
                           tuple(sorted(self.repeat_days)))
         except ValueError as exc:
             self.error.configure(text=str(exc))

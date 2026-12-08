@@ -1,7 +1,8 @@
 """One audio channel for previews and ringing; no worker threads."""
 import pygame
 
-from .models import SOUNDS
+from .custom_audio import custom_directory
+from .models import SOUNDS, is_custom_sound
 from .theme import ASSETS
 
 
@@ -14,7 +15,11 @@ class Audio:
         try:
             if not pygame.mixer.get_init():
                 pygame.mixer.init()
-            pygame.mixer.music.load(str(ASSETS / 'sounds' / SOUNDS[sound]))
+            if is_custom_sound(sound):
+                path = custom_directory() / sound.removeprefix('custom:')
+            else:
+                path = ASSETS / 'sounds' / SOUNDS[sound]
+            pygame.mixer.music.load(str(path))
             pygame.mixer.music.play(-1 if loop else 0)
         except (pygame.error, OSError, KeyError) as exc:
             raise AudioError(str(exc)) from exc
